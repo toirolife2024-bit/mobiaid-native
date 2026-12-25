@@ -7,6 +7,9 @@ final class AppUITests: XCTestCase {
 
     override func setUp() { continueAfterFailure = false; ask("page/start") }
 
+    /// 通知センターを開いたまま終わると、次のテストのボタンを覆うので、必ず閉じる
+    override func tearDown() { app.terminate(); XCUIDevice.shared.press(.home); sleep(1); XCUIDevice.shared.press(.home) }
+
     /// 確認用のサーバーへ頼む（ページを止める・始める・通知を出す）
     private func ask(_ what: String) {
         let done = expectation(description: what)
