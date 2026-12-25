@@ -1,0 +1,16 @@
+# 公開してよい内容か・画面側との約束どおりかの確認
+name: checks
+on: { push: { branches: [main] }, pull_request: {}, workflow_dispatch: {} }
+permissions: { contents: read }
+concurrency: { group: "checks-${{ github.ref }}", cancel-in-progress: true }
+jobs:
+  checks:
+    # 非公開の間は動かさない（無料枠を使わないため）。公開後だけ動く
+    if: ${{ github.event.repository.private == false }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: { fetch-depth: 0, persist-credentials: false }
+      - run: node scripts/check-public.mjs
+      - run: node scripts/check-contract.mjs

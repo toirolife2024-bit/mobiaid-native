@@ -1,0 +1,20 @@
+{
+  "contract_version": 1,
+  "user_agent_mark": "MOBIAIDNative/1",
+  "web_origin": "https://app.mobiaid-app.com",
+  "home_path": "/core.html",
+  "ios_handler": "mobiaid",
+  "android_object": "MOBIAID_ANDROID_BRIDGE",
+  "events": { "response": "mobiaid:native-response", "deeplink": "mobiaid:native-deeplink" },
+  "request": { "required": ["action"], "optional": ["request_id"] },
+  "response": { "required": ["request_id", "ok"], "optional": ["result", "code", "error"] },
+  "unknown_action_code": "UNKNOWN_ACTION",
+  "actions": [
+    "badge.clear", "badge.set", "clipboard.write", "device.getInfo", "device.openSettings",
+    "document.printHtml", "file.share", "location.ensurePermission", "lock.getState", "lock.set",
+    "openExternal", "page.print", "push.disable", "push.enable", "push.getState",
+    "runtime.ready", "session.signedOut"
+  ],
+  "link_paths": ["/business.html", "/core.html", "/dispatch.html", "/staffing.html"],
+  "notification": { "title": "モビエイド", "body": "新しい通知があります。", "path_key": "target_path" }
+}

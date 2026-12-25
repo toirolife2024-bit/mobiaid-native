@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 検証用のビルドだけ：手元のサーバー（エミュレーターから見た PC）への http を許す。ストア用のビルドには入らない -->
+<manifest xmlns:android="http://schemas.android.com/apk/res/android" xmlns:tools="http://schemas.android.com/tools">
+    <application android:usesCleartextTraffic="true" android:networkSecurityConfig="@xml/debug_network" tools:replace="android:usesCleartextTraffic" />
+</manifest>

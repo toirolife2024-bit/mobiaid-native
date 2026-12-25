@@ -1,0 +1,39 @@
+# 署名して TestFlight（Apple の試験配布）へ送る。App Store への申請・公開はしない。手動でだけ動き、責任者の承認（environment の確認者）が無いと始まらない
+# 先に必要なもの：Apple Developer の登録、App Store Connect のアプリの枠、environment「testflight」と確認者、その中の Secrets 4つ
+name: testflight (manual, approval required)
+on: { workflow_dispatch: {} }
+permissions: { contents: read }
+concurrency: { group: testflight, cancel-in-progress: false }
+jobs:
+  send:
+    if: ${{ github.event.repository.private == false && github.ref == 'refs/heads/main' }}
+    runs-on: macos-26
+    environment: testflight
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: { persist-credentials: false }
+      - name: XcodeGen（版と中身を固定して使う）
+        env: { MOBIAID_APPLE_TEAM_ID: "${{ secrets.MOBIAID_APPLE_TEAM_ID }}" }
+        run: |
+          curl -fsSL -o "$RUNNER_TEMP/xcodegen.zip" https://github.com/yonaskolb/XcodeGen/releases/download/2.49.1/xcodegen.zip
+          echo "85a9fc411a8d0c1679093b9cd56f6cc4d6b360758eb8a0819cc730e10730f63b  $RUNNER_TEMP/xcodegen.zip" | shasum -a 256 -c
+          unzip -q "$RUNNER_TEMP/xcodegen.zip" -d "$RUNNER_TEMP"
+          cd ios && "$RUNNER_TEMP/xcodegen/bin/xcodegen" generate
+      - name: 署名して送る（記録は公開されるので、要点だけを出す。ファイルは残さない）
+        working-directory: ios
+        env:
+          KEY_ID: ${{ secrets.MOBIAID_ASC_KEY_ID }}
+          ISSUER_ID: ${{ secrets.MOBIAID_ASC_ISSUER_ID }}
+          KEY_P8: ${{ secrets.MOBIAID_ASC_KEY_P8 }}
+        run: |
+          set -euo pipefail
+          KEY="$RUNNER_TEMP/AuthKey.p8"; LOG="$RUNNER_TEMP/send.log"
+          trap 'rm -f "$KEY" "$LOG"; rm -rf "$RUNNER_TEMP/MOBIAID.xcarchive"' EXIT
+          (umask 077; printf '%s' "$KEY_P8" > "$KEY")
+          AUTH=(-allowProvisioningUpdates -authenticationKeyPath "$KEY" -authenticationKeyID "$KEY_ID" -authenticationKeyIssuerID "$ISSUER_ID")
+          run() { "$@" > "$LOG" 2>&1 || { grep -E "error:|\*\* .* \*\*" "$LOG" | sort -u | head -40; exit 1; }; grep -E "\*\* .* \*\*" "$LOG" || true; }
+          run xcodebuild archive -project MOBIAID.xcodeproj -scheme MOBIAID -destination 'generic/platform=iOS' \
+            -archivePath "$RUNNER_TEMP/MOBIAID.xcarchive" CURRENT_PROJECT_VERSION="$GITHUB_RUN_NUMBER" COMPILER_INDEX_STORE_ENABLE=NO "${AUTH[@]}"
+          run xcodebuild -exportArchive -archivePath "$RUNNER_TEMP/MOBIAID.xcarchive" -exportOptionsPlist ExportOptions.plist \
+            -exportPath "$RUNNER_TEMP/export" "${AUTH[@]}"
