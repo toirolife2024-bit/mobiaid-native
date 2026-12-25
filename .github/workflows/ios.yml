@@ -13,7 +13,7 @@ jobs:
     # Mac は公開リポジトリの標準の実行環境だけが無料。非公開の間は動かさない（課金を防ぐ）。-large・-xlarge は公開でも有料なので使わない
     if: ${{ github.event.repository.private == false }}
     runs-on: macos-26
-    timeout-minutes: 45
+    timeout-minutes: 60
     env: { OUT: "${{ github.workspace }}/out" }
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1

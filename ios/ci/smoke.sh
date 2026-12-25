@@ -13,6 +13,14 @@ rm -f "$out/result.json"
 node "$here/smoke.mjs" "$out/result.json" "$id" & server=$!
 trap 'kill "$server" 2>/dev/null || true' EXIT
 xcrun simctl bootstatus "$id" -b
+# 新しい端末は起動直後に初期設定が動いて重く、押す・なぞる操作が届かないことがある（2026-12-25 に1台目だけで再現）。落ち着くまで待つ（最大4分）
+cores=$(sysctl -n hw.ncpu)
+for n in $(seq 1 24); do
+  load=$(sysctl -n vm.loadavg | awk "{print \$2}")
+  echo "負荷 $load / $cores"
+  awk "BEGIN{exit !($load < $cores)}" && [ "$n" -gt 3 ] && break
+  sleep 10
+done
 xcrun simctl install "$id" "$app"
 xcrun simctl launch "$id" jp.mobiaid.app
 for _ in $(seq 1 60); do [ -s "$out/result.json" ] && break; sleep 1; done
