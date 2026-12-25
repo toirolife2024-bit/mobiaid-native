@@ -5,7 +5,7 @@ const root = path.resolve(import.meta.dirname, '..'), git = (...a) => execFileSy
 const ALLOW = [
   /^(README|SECURITY)\.md$/, /^\.gitignore$/, /^\.gitattributes$/, /^build-android\.sh$/, /^contract\/bridge\.json$/, /^scripts\/check-(contract|public)\.mjs$/,
   /^\.github\/(workflows\/(ios|android|checks|testflight)\.yml|dependabot\.yml)$/,
-  /^ios\/(project\.yml|ExportOptions\.plist|\.gitignore|ci\/smoke\.(mjs|sh))$/, /^ios\/(App|NotificationService|Tests)\/[A-Za-z0-9]+\.(swift|plist|entitlements|xcprivacy)$/,
+  /^ios\/(project\.yml|ExportOptions\.plist|\.gitignore|ci\/smoke\.(mjs|sh))$/, /^ios\/(App|NotificationService|Tests|UITests)\/[A-Za-z0-9]+\.(swift|plist|entitlements|xcprivacy)$/,
   /^ios\/App\/Assets\.xcassets\/([A-Za-z]+\.appiconset\/)?(Contents\.json|icon-1024\.png)$/,
   /^android\/(\.gitignore|gradle\.properties|(build|settings|app\/build)\.gradle\.kts)$/,
   /^android\/app\/src\/(main|debug)\/AndroidManifest\.xml$/, /^android\/app\/src\/(main|test|androidTest)\/java\/jp\/mobiaid\/app\/[A-Za-z]+\.kt$/, /^android\/app\/src\/(main|debug)\/res\/[a-z0-9-]+\/[a-z_]+\.(xml|png)$/

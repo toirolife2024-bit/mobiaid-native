@@ -1,8 +1,8 @@
 # Android アプリの単体テストと検証用のビルド（署名なし・通知の設定ファイルなし）
 name: android
 on:
-  push: { branches: [main], paths: ['android/**', 'contract/**', '.github/workflows/android.yml'] }
-  pull_request: { paths: ['android/**', 'contract/**', '.github/workflows/android.yml'] }
+  push: { branches: [main] }
+  pull_request: {}
   workflow_dispatch: {}
 permissions: { contents: read }
 concurrency: { group: "android-${{ github.ref }}", cancel-in-progress: true }

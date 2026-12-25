@@ -1,8 +1,8 @@
 # iPhone アプリのビルド・単体テスト・シミュレーターでの動作確認（署名なし・秘密の値は使わない）
 name: ios
 on:
-  push: { branches: [main], paths: ['ios/**', 'contract/**', '.github/workflows/ios.yml'] }
-  pull_request: { paths: ['ios/**', 'contract/**', '.github/workflows/ios.yml'] }
+  push: { branches: [main] }
+  pull_request: {}
   workflow_dispatch: {}
 permissions: { contents: read }
 concurrency: { group: "ios-${{ github.ref }}", cancel-in-progress: true }
@@ -12,6 +12,10 @@ jobs:
     if: ${{ github.event.repository.private == false }}
     runs-on: macos-26
     timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      # 標準の大きさ・いちばん小さい画面・iPad
+      matrix: { device: [iPhone-17, iPhone-SE-3rd-generation, iPad-A16] }
     env: { OUT: "${{ github.workspace }}/out" }
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -25,17 +29,19 @@ jobs:
       - name: ビルドと単体テスト
         run: |
           mkdir -p "$OUT"
-          ID=$(xcrun simctl list devices available -j | jq -r '[.devices[][] | select(.name | startswith("iPhone"))][0].udid')
+          ID=$(xcrun simctl create check "com.apple.CoreSimulator.SimDeviceType.${{ matrix.device }}")
           echo "SIM_ID=$ID" >> "$GITHUB_ENV"
           LOG="$OUT/build.log"; OK=0
           xcodebuild test -project ios/MOBIAID.xcodeproj -scheme MOBIAID -destination "id=$ID" -derivedDataPath "$RUNNER_TEMP/dd" \
             -parallel-testing-enabled NO CODE_SIGNING_ALLOWED=NO COMPILER_INDEX_STORE_ENABLE=NO > "$LOG" 2>&1 || OK=$?
           grep -E "(error|warning):|nearly matches|Test Case .*(passed|failed)" "$LOG" | sort -u | head -200 || true
           tail -40 "$LOG"
-          exit "$OK"
+          [ "$OK" = 0 ] || exit "$OK"
+          xcodebuild build-for-testing -project ios/MOBIAID.xcodeproj -scheme MOBIAID-UI -destination "id=$ID" -derivedDataPath "$RUNNER_TEMP/dd" \
+            CODE_SIGNING_ALLOWED=NO COMPILER_INDEX_STORE_ENABLE=NO > "$OUT/build-ui.log" 2>&1 || { grep -E 'error:' "$OUT/build-ui.log" | sort -u; tail -20 "$OUT/build-ui.log"; exit 1; }
       - name: シミュレーターでの動作確認
-        run: bash ios/ci/smoke.sh "$RUNNER_TEMP/dd/Build/Products/Debug-iphonesimulator/MOBIAID.app" "$SIM_ID" "$OUT"
+        run: bash ios/ci/smoke.sh "$RUNNER_TEMP/dd/Build/Products" "$SIM_ID" "$OUT"
       - name: 結果（画面の写真・記録）を Windows から見られるように残す
         if: ${{ !cancelled() }}
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        with: { name: ios-result, path: out, retention-days: 7, if-no-files-found: ignore }
+        with: { name: "ios-${{ matrix.device }}", path: out, retention-days: 7, if-no-files-found: ignore }

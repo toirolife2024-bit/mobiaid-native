@@ -47,7 +47,21 @@ targets:
         GENERATE_INFOPLIST_FILE: YES
     dependencies:
       - target: MOBIAID
+  # シミュレーターで実際に操作するテスト（ios/ci/smoke.sh から動かす）
+  MOBIAIDUITests:
+    type: bundle.ui-testing
+    platform: iOS
+    sources: [UITests]
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: jp.mobiaid.app.uitests
+        GENERATE_INFOPLIST_FILE: YES
+    dependencies:
+      - target: MOBIAID
 schemes:
+  MOBIAID-UI:
+    build: { targets: { MOBIAID: all, MOBIAIDUITests: [test] } }
+    test: { targets: [MOBIAIDUITests] }
   MOBIAID:
     build: { targets: { MOBIAID: all, MOBIAIDTests: [test] } }
     test: { targets: [MOBIAIDTests] }
