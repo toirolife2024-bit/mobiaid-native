@@ -6,7 +6,7 @@ const page = `<!doctype html><meta charset="utf-8"><meta name="viewport" content
 <body style="font:18px -apple-system;padding:24px"><h1 style="font-size:24px">アプリの確認</h1><p><button id="b" style="font-size:20px;min-height:56px">通知を使う</button></p><p id="p"></p><p id="d"></p><pre id="r" style="white-space:pre-wrap;font-size:13px">確認中…</pre><script>
 const $=i=>document.getElementById(i),wait={},H=webkit.messageHandlers[${JSON.stringify(c.ios_handler)}],send=(action,x)=>new Promise((ok,no)=>{const id=action+Math.random();wait[id]=ok;setTimeout(()=>no(Error(action+' の返事がない')),30000);H.postMessage({action,request_id:id,...x})});
 addEventListener(${JSON.stringify(c.events.response)},e=>wait[e.detail.request_id]?.(e.detail));
-addEventListener(${JSON.stringify(c.events.deeplink)},e=>{$('d').textContent='行き先：'+(e.detail.path||e.detail.url||JSON.stringify(e.detail))});
+addEventListener(${JSON.stringify(c.events.deeplink)},e=>{$('d').textContent='行き先：'+e.detail.target});
 $('b').onclick=async()=>{await send('push.enable').catch(()=>0);const s=await send('push.getState');$('p').textContent='通知の許可：'+s.result.permission};
 (async()=>{const o={};try{H.postMessage({action:'runtime.ready'});
 for(const [k,a,x] of [['device','device.getInfo'],['lock','lock.getState'],['push','push.getState'],['badge','badge.clear'],['pay','openExternal',{url:'https://checkout.stripe.com/c/pay/x'}],['unknown','no.such.action']])o[k]=await send(a,x)}catch(e){o.error=String(e.message||e)}
