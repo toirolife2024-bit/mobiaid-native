@@ -23,7 +23,8 @@ final class MobiaidNotificationRouter: NSObject, UNUserNotificationCenterDelegat
         willPresent notification: UNNotification,
         withCompletionHandler completionHandler: @escaping @Sendable (UNNotificationPresentationOptions) -> Void
     ) {
-        completionHandler([.banner, .sound, .badge])
+        // 通知を止めた（ログアウトした）後に遅れて届いたものは出さない。出すときは、帯が消えても通知センターに残す
+        completionHandler(MobiaidPushManager.shared.isEnabled ? [.banner, .list, .sound, .badge] : [])
     }
 
     func userNotificationCenter(
