@@ -40,7 +40,7 @@ final class AppUITests: XCTestCase {
 
     private func tapNotice(_ what: String) {
         ask(what)
-        // 文面で探す（サーバーが送った詳しい文面か、端末で置き換えた決まった文面のどちらか）
+        // 文面で探す。シミュレーターの通知は文面を置き換える部品を通らないので、送った文面のまま出る（置き換えは NotificationServiceTests で確かめる）
         let words = NSPredicate(format: "label CONTAINS %@ OR label CONTAINS %@", "試験用の詳しい文面", "新しい通知があります")
         let notice = springboard.descendants(matching: .any).matching(words).firstMatch
         for n in 1...15 {

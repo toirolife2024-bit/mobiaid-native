@@ -40,7 +40,7 @@ targets:
   MOBIAIDTests:
     type: bundle.unit-test
     platform: iOS
-    sources: [Tests]
+    sources: [Tests, NotificationService/NotificationService.swift, App/AppProfile.swift]
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: jp.mobiaid.app.tests
