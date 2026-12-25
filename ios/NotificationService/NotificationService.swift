@@ -1,7 +1,7 @@
 import UserNotifications
 
 /// 配信処理がブラウザ版と同じ部品で作った文（display_version の印付き）だけを出し、それ以外は決まった文に置き換える。
-/// iPhone はロック画面だけ別の文にできないので、配信処理は種類の文だけを送る（事業所名・日時・場所は送らない）。
+/// iPhone はロック画面だけ別の文にできないので、配信処理は、ロック画面に出してよい文（公開してよい事業所名・日時・場所まで。氏名・個人宅・番地は無し）だけを送る。
 /// 氏名・住所・医療の情報は、アプリを開いてログインと権限を確かめてから画面で表示する。
 final class NotificationService: UNNotificationServiceExtension {
     private var handler: ((UNNotificationContent) -> Void)?

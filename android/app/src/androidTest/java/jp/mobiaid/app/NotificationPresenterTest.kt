@@ -28,7 +28,8 @@ class NotificationPresenterTest {
     @After fun off() { manager.cancelAll(); prefs.edit().remove("native_push_enabled").commit() }
 
     private fun active(count: Int): List<Notification> {
-        for (i in 0 until 40) { if (manager.activeNotifications.size == count) break; Thread.sleep(50) }
+        for (i in 0 until 300) {   // 端末の起動直後は、OS が混み合って通知の表示・消去に数秒かかる
+            if (manager.activeNotifications.size == count) break; Thread.sleep(50) }
         assertEquals(count, manager.activeNotifications.size)
         return manager.activeNotifications.map { it.notification }
     }
@@ -77,7 +78,10 @@ class NotificationPresenterTest {
             instrumentation.uiAutomation.executeShellCommand("input keyevent 3").close()
             Thread.sleep(500)
             intent.send(context, 0, null, null, null, null, options.toBundle())
-            val opened = monitor.waitForActivityWithTimeout(10_000)
+            // 起動直後の遅さで落とさず、最後に正しい画面が開くかを見る。かかった時間は記録に残す
+            val started = android.os.SystemClock.elapsedRealtime()
+            val opened = monitor.waitForActivityWithTimeout(40_000)
+            android.util.Log.i("MobiaidTap", "opened=" + (opened != null) + " ms=" + (android.os.SystemClock.elapsedRealtime() - started) + " " + target)
             instrumentation.removeMonitor(monitor)
             assertNotNull("did not open: " + target, opened)
             assertEquals(BuildConfig.WEB_ORIGIN + expected, opened.intent.dataString)
