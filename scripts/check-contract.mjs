@@ -15,6 +15,7 @@ for (const e of Object.values(c.events)) { has('ios/App/MobiaidWebViewController
 has('ios/App/MobiaidWebViewController.swift', c.unknown_action_code); has(K + 'MainActivity.kt', c.unknown_action_code);
 has('ios/NotificationService/NotificationService.swift', c.notification.body); has(K + 'NotificationPresenter.kt', c.notification.body);
 has('ios/NotificationService/NotificationService.swift', c.notification.path_key);
+for (const f of ['ios/NotificationService/NotificationService.swift', K + 'NotificationPresenter.kt']) { has(f, `"${c.notification.text_version}"`); has(f, `"${c.notification.text_version_key}"`); }
 const host = new URL(c.web_origin).host; has('ios/App/Mobiaid.entitlements', 'applinks:' + host); has('android/app/src/main/AndroidManifest.xml', `android:host="${host}"`);
 same('Android のリンク', [...read('android/app/src/main/AndroidManifest.xml').matchAll(/android:path="([^"]+)"/g)].map(m => m[1]), c.link_paths);
 if (bad.length) { console.error('NG\n' + bad.join('\n')); process.exit(1); }

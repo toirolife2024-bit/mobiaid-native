@@ -13,13 +13,15 @@ import androidx.core.app.NotificationManagerCompat
 
 /**
  * 通知を画面に出す。
- * 文面は端末側でも固定する（サーバーが詳しい文面を送っても表示しない）。
- * 氏名・住所・医療の情報は、アプリを開いてログインと権限を確かめてから画面で表示する。
+ * 文面は配信処理がブラウザ版と同じ部品で作る。その印（display_version）が付いた文だけを出し、それ以外は決まった文にする。
+ * 画面のロック中は、いつも決まった文だけを出す（事業所名・日時・場所は、ロックを外してから見える）。
+ * 氏名・住所・医療の情報は通知に入れない。アプリを開いてログインと権限を確かめてから画面で表示する。
  */
 object NotificationPresenter {
     const val CHANNEL = "mobiaid-default"
     const val TITLE = AppProfile.NAME
-    const val BODY = "新しい通知があります。"
+    const val BODY = "モビエイドを開いて内容を確認してください。"
+    const val TEXT_VERSION = "1202"
 
     fun createChannel(context: Context) {
         val channel = NotificationChannel(CHANNEL, AppProfile.NAME + "のお知らせ", NotificationManager.IMPORTANCE_HIGH).apply {
@@ -52,16 +54,22 @@ object NotificationPresenter {
             flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP
         }
         val open = PendingIntent.getActivity(context, id, intent, PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
+        val text = NativeRules.noticeText(data["display_version"], data["title"], data["body"]) ?: (TITLE to BODY)
+        val locked = NotificationCompat.Builder(context, CHANNEL)
+            .setSmallIcon(R.drawable.ic_mobiaid_notification).setColor(AppProfile.COLOR)
+            .setContentTitle(TITLE).setContentText(BODY).build()
         manager.notify(tag, id, NotificationCompat.Builder(context, CHANNEL)
             .setSmallIcon(R.drawable.ic_mobiaid_notification)
             .setColor(AppProfile.COLOR)
-            .setContentTitle(TITLE)
-            .setContentText(BODY)
+            .setContentTitle(text.first)
+            .setContentText(text.second)
+            .setStyle(NotificationCompat.BigTextStyle().bigText(text.second))
             .setAutoCancel(true)
             .setContentIntent(open)
             .setPriority(NotificationCompat.PRIORITY_HIGH)
             .setCategory(NotificationCompat.CATEGORY_MESSAGE)
             .setVisibility(NotificationCompat.VISIBILITY_PRIVATE)
+            .setPublicVersion(locked)
             .setNumber(data["badge"]?.toIntOrNull()?.coerceIn(0, 999) ?: 0)
             .build())
         prefs.edit().putString("shown_notices", shown).commit()

@@ -31,9 +31,11 @@ node -e 'process.exit(JSON.parse(require("fs").readFileSync(process.argv[1],"utf
 xcrun simctl terminate "$id" jp.mobiaid.app
 code=0
 xcodebuild test-without-building -xctestrun "$(ls "$products"/MOBIAID-UI*.xctestrun | head -1)" -destination "id=$id" \
-  -parallel-testing-enabled NO -resultBundlePath "$out/ui.xcresult" > "$out/ui.log" 2>&1 || code=$?
-grep -E "error:|NOTICE_LABEL|Test Case .*(passed|failed)" "$out/ui.log" | sort -u || true
-[ "$code" = 0 ] || xcrun simctl spawn "$id" log show --last 8m --style compact --predicate 'eventMessage CONTAINS "jp.mobiaid.app" AND (process == "SpringBoard" OR process == "usernotificationsd" OR process == "apsd" OR process == "CoreSimulatorBridge")' > "$out/notice.log" 2>&1 || true
+  -parallel-testing-enabled NO -test-iterations "${TIMES:-1}" -resultBundlePath "$out/ui.xcresult" > "$out/ui.log" 2>&1 || code=$?
+grep -E "error:|^PERMISSION_ASKED|^NOTICE_SHOWN|^TAP_REACHED_APP|Test Case .*(passed|failed)" "$out/ui.log" || true
+grep -q '^PERMISSION_ASKED' "$out/ui.log" || { echo 'NG 通知の許可の質問が一度も出ていない'; code=1; }
+# 合格のときも残す：端末の側から見た「出した」「押した操作を渡した」の記録
+xcrun simctl spawn "$id" log show --last 20m --style compact --predicate 'eventMessage CONTAINS "jp.mobiaid.app" AND (process == "SpringBoard" OR process == "usernotificationsd" OR process == "apsd" OR process == "CoreSimulatorBridge")' > "$out/notice.log" 2>&1 || true
 xcrun xcresulttool export attachments --path "$out/ui.xcresult" --output-path "$out/photos" || true
 rm -rf "$out/ui.xcresult"
 exit "$code"

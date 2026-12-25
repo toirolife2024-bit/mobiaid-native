@@ -1,6 +1,7 @@
 import UserNotifications
 
-/// サーバーが誤って詳しい文面を送っても、ロック画面には決まった文面だけを出す。
+/// 配信処理がブラウザ版と同じ部品で作った文（display_version の印付き）だけを出し、それ以外は決まった文に置き換える。
+/// iPhone はロック画面だけ別の文にできないので、配信処理は種類の文だけを送る（事業所名・日時・場所は送らない）。
 /// 氏名・住所・医療の情報は、アプリを開いてログインと権限を確かめてから画面で表示する。
 final class NotificationService: UNNotificationServiceExtension {
     private var handler: ((UNNotificationContent) -> Void)?
@@ -18,12 +19,24 @@ final class NotificationService: UNNotificationServiceExtension {
         guard let handler else { return }
         self.handler = nil
         let safe = UNMutableNotificationContent()
-        safe.title = AppProfile.name
-        safe.body = "新しい通知があります。"
+        let marked = original.flatMap { Self.marked($0) }
+        safe.title = marked?.title ?? AppProfile.name
+        safe.body = marked?.body ?? "モビエイドを開いて内容を確認してください。"
         safe.sound = .default
         safe.badge = original?.badge
         safe.threadIdentifier = original?.threadIdentifier ?? ""
         if let path = original?.userInfo["target_path"] as? String { safe.userInfo = ["target_path": path] }
         handler(safe)
+    }
+
+    private static func marked(_ sent: UNNotificationContent) -> (title: String, body: String)? {
+        func ok(_ value: String, _ max: Int, lines: Bool) -> Bool {
+            !value.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty && value.utf16.count <= max && value.unicodeScalars.allSatisfy {
+                if lines && $0 == "\n" { return true }
+                return !($0.value < 0x20 || (0x7F...0x9F).contains($0.value) || (0x2028...0x202E).contains($0.value) || (0x2066...0x2069).contains($0.value))
+            }
+        }
+        guard sent.userInfo["display_version"] as? String == "1202", ok(sent.title, 160, lines: false), ok(sent.body, 300, lines: true) else { return nil }
+        return (sent.title, sent.body)
     }
 }

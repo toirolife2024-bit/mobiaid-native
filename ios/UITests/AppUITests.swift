@@ -33,13 +33,14 @@ final class AppUITests: XCTestCase {
         app.launch()
         XCTAssertTrue(app.buttons["通知を使う"].waitForExistence(timeout: 60)); app.buttons["通知を使う"].tap()
         let alert = springboard.alerts.firstMatch
-        XCTAssertTrue(alert.waitForExistence(timeout: 20), "許可の質問が出ない"); photo("1-許可の質問")
-        alert.buttons.element(boundBy: 1).tap()
+        // 同じ端末で繰り返すと2回目からは聞かれない。1回目に聞かれたことは ios/ci/smoke.sh が記録（PERMISSION_ASKED）で確かめる
+        if alert.waitForExistence(timeout: 20) { photo("1-許可の質問"); print("PERMISSION_ASKED"); alert.buttons.element(boundBy: 1).tap() }
         XCTAssertTrue(text("通知の許可：granted").waitForExistence(timeout: 40), "許可が画面に伝わらない")
-        tapNotice("push/open"); XCTAssertTrue(text("行き先：/dispatch.html?case=open").waitForExistence(timeout: 20), "開いているときの行き先"); photo("2-開いているとき")
+        tapNotice("open", "開いているとき")
+        XCUIDevice.shared.press(.home); XCTAssertTrue(app.wait(for: .runningBackground, timeout: 20) || app.state == .runningBackgroundSuspended)
+        tapNotice("back", "ほかの画面にいるとき")
         app.terminate()
-        tapNotice("push/closed"); XCTAssertTrue(app.wait(for: .runningForeground, timeout: 30))
-        XCTAssertTrue(text("行き先：/dispatch.html?case=closed").waitForExistence(timeout: 60), "閉じているときの行き先"); photo("4-閉じていたとき")
+        tapNotice("closed", "閉じているとき")
     }
 
     /// 開いているときに届いた通知は通知センターに残り、通知を止めた（ログアウトした）後に届いた通知は出ない
@@ -72,22 +73,25 @@ final class AppUITests: XCTestCase {
         springboard.coordinate(withNormalizedOffset: CGVector(dx: 0.3, dy: 0.001)).press(forDuration: 0.1, thenDragTo: springboard.coordinate(withNormalizedOffset: CGVector(dx: 0.3, dy: 0.8))); sleep(2)
     }
 
-    private func tapNotice(_ what: String) {
-        ask(what)
-        // 文面で探す。シミュレーターの通知は文面を置き換える部品を通らないので、送った文面のまま出る（置き換えは NotificationServiceTests で確かめる）
-        let words = NSPredicate(format: "label CONTAINS %@ OR label CONTAINS %@", "試験用の詳しい文面", "新しい通知があります")
-        let notice = springboard.descendants(matching: .any).matching(words).firstMatch
-        for n in 1...15 {
-            photo("3-通知 " + what.replacingOccurrences(of: "/", with: "-") + " \(n)")
-            if notice.exists { break }
-            if n == 8 && app.state != .runningForeground {   // 帯が消えた後は、通知センターを開いて探す
-                springboard.coordinate(withNormalizedOffset: CGVector(dx: 0.3, dy: 0.001)).press(forDuration: 0.1, thenDragTo: springboard.coordinate(withNormalizedOffset: CGVector(dx: 0.3, dy: 0.8)))
-            }
-            sleep(1)
+    /// 「通知が出た」と「押した操作がアプリへ届いた」を分けて確かめる。
+    /// 帯は約5秒で消えるので、混んだ Mac では押す前に消えることがある。そのときは通知が通知センターに残っている（＝まだ押されていない）ので、そこから押す。
+    /// 残っていないのに画面が進まないときは、押したのにアプリが進まない不具合なので、失敗にする。
+    private func tapNotice(_ kind: String, _ when: String) {
+        let place = text("行き先：/dispatch.html?case=" + kind)
+        ask("push/" + kind)
+        // シミュレーターの通知は文面を置き換える部品を通らないので、送った文面のまま出る（置き換えは NotificationServiceTests で確かめる）
+        var way = "帯"
+        if notice(kind).waitForExistence(timeout: 15) { print("NOTICE_SHOWN", kind, "帯"); notice(kind).tap() } else { way = "" }
+        if way.isEmpty || !place.waitForExistence(timeout: 20) {
+            photo("3-帯では進まない " + kind)
+            openCenter()
+            XCTAssertTrue(notice(kind).waitForExistence(timeout: 10), way.isEmpty ? when + "：通知が出ない" : when + "：押したのに、アプリが進まない")
+            print("NOTICE_SHOWN", kind, "通知センター"); way = "通知センター"
+            notice(kind).tap()
+            XCTAssertTrue(app.wait(for: .runningForeground, timeout: 60), when + "：押してもアプリが開かない")
+            XCTAssertTrue(place.waitForExistence(timeout: 60), when + "：行き先")
         }
-        XCTAssertTrue(notice.exists, "通知が出ない")
-        print("NOTICE_LABEL", what, notice.elementType.rawValue, notice.identifier, notice.label)
-        notice.tap()
+        print("TAP_REACHED_APP", kind, way); photo("2-" + when)
     }
 
     /// つながらないときは理由とボタンが出て、つながれば開ける

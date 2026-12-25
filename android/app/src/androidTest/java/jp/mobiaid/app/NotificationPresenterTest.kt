@@ -33,17 +33,28 @@ class NotificationPresenterTest {
         return manager.activeNotifications.map { it.notification }
     }
 
-    @Test fun textIsFixedEvenIfTheServerSendsPersonalData() {
+    @Test fun unmarkedTextIsReplacedByTheFixedWords() {
         assertTrue(NotificationPresenter.show(context, leak))
         val n = active(1).single()
         assertEquals("モビエイド", n.extras.getString(Notification.EXTRA_TITLE))
-        assertEquals("新しい通知があります。", n.extras.getString(Notification.EXTRA_TEXT))
+        assertEquals("モビエイドを開いて内容を確認してください。", n.extras.getString(Notification.EXTRA_TEXT))
         assertFalse(n.extras.toString().contains("山田") || n.extras.toString().contains("横浜"))
         assertEquals(Notification.VISIBILITY_PRIVATE, n.visibility)
         assertEquals(4, n.number)
         val channel = manager.getNotificationChannel(n.channelId)
         assertEquals(NotificationManager.IMPORTANCE_HIGH, channel.importance)
         assertNotNull("sound", channel.sound)
+    }
+
+    @Test fun markedTextIsShownButNotWhileLocked() {
+        val body = "12月26日 10:30\n架空病院 → 架空駅"
+        assertTrue(NotificationPresenter.show(context, mapOf("display_version" to "1202", "title" to "架空ケアタクシーから代行配車の募集が来ています。", "body" to body, "tag" to "n-9")))
+        val n = active(1).single()
+        assertEquals("架空ケアタクシーから代行配車の募集が来ています。", n.extras.getString(Notification.EXTRA_TITLE))
+        assertEquals(body, n.extras.getCharSequence(Notification.EXTRA_TEXT).toString()); assertEquals(body, n.extras.getCharSequence(Notification.EXTRA_BIG_TEXT).toString())
+        assertEquals(Notification.VISIBILITY_PRIVATE, n.visibility)
+        assertEquals("モビエイド", n.publicVersion.extras.getString(Notification.EXTRA_TITLE)); assertEquals("モビエイドを開いて内容を確認してください。", n.publicVersion.extras.getString(Notification.EXTRA_TEXT))
+        assertFalse(n.publicVersion.extras.toString().contains("架空"))
     }
 
     @Test fun sameTagIsShownOnce() {

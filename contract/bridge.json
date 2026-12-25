@@ -16,5 +16,5 @@
     "runtime.ready", "session.signedOut"
   ],
   "link_paths": ["/business.html", "/core.html", "/dispatch.html", "/staffing.html"],
-  "notification": { "title": "モビエイド", "body": "新しい通知があります。", "path_key": "target_path" }
+  "notification": { "title": "モビエイド", "body": "モビエイドを開いて内容を確認してください。", "path_key": "target_path", "text_version_key": "display_version", "text_version": "1202" }
 }

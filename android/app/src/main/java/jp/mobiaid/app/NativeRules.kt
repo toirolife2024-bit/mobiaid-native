@@ -61,4 +61,12 @@ object NativeRules {
     }
 
     fun externalAllowed(scheme: String?): Boolean = scheme?.lowercase() in setOf("https", "http", "tel", "mailto")
+
+    /** 配信処理がブラウザ版と同じ部品で作った文だけを通す。印が無い・長すぎる・制御文字や文字の向きを変える記号があるときは null */
+    fun noticeText(version: String?, title: String?, body: String?): Pair<String, String>? {
+        fun ok(value: String?, max: Int, lines: Boolean) = !value.isNullOrBlank() && value.length <= max && value.none {
+            (it.isISOControl() && !(lines && it == '\n')) || it in '\u2028'..'\u202E' || it in '\u2066'..'\u2069'
+        }
+        return if (version == NotificationPresenter.TEXT_VERSION && ok(title, 160, false) && ok(body, 300, true)) title!! to body!! else null
+    }
 }

@@ -62,6 +62,13 @@ class NativeRulesTest {
 
     @Test fun lockScreenTextIsFixed() {
         assertEquals("モビエイド", NotificationPresenter.TITLE)
-        assertEquals("新しい通知があります。", NotificationPresenter.BODY)
+        assertEquals("モビエイドを開いて内容を確認してください。", NotificationPresenter.BODY)
+    }
+
+    @Test fun onlyMarkedTextIsShown() {
+        val body = "12月26日 10:30\n架空病院 → 架空駅"
+        assertEquals("題名" to body, NativeRules.noticeText("1202", "題名", body))
+        for ((v, t, b) in listOf(Triple(null, "題名", body), Triple("1201", "題名", body), Triple("1202", null, body), Triple("1202", " ", body),
+            Triple("1202", "題\n名", body), Triple("1202", "題名", "a\u202Eb"), Triple("1202", "題名", "あ".repeat(301)), Triple("1202", "あ".repeat(161), body))) assertNull(NativeRules.noticeText(v, t, b))
     }
 }
