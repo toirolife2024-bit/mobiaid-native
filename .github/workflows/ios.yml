@@ -33,8 +33,9 @@ jobs:
           grep -E "(error|warning):|nearly matches|Test Case .*(passed|failed)" "$LOG" | sort -u | head -200 || true
           tail -40 "$LOG"
           [ "$OK" = 0 ] || exit "$OK"
+          # シミュレーターだけで使える仮の署名（-）。これが無いと、アプリに通知を受け取る資格が入らない
           xcodebuild build-for-testing -project ios/MOBIAID.xcodeproj -scheme MOBIAID-UI -destination "id=$ID" -derivedDataPath "$RUNNER_TEMP/dd" \
-            CODE_SIGNING_ALLOWED=NO COMPILER_INDEX_STORE_ENABLE=NO > "$OUT/build-ui.log" 2>&1 || { grep -E 'error:' "$OUT/build-ui.log" | sort -u; tail -20 "$OUT/build-ui.log"; exit 1; }
+            CODE_SIGN_IDENTITY=- CODE_SIGNING_REQUIRED=NO COMPILER_INDEX_STORE_ENABLE=NO > "$OUT/build-ui.log" 2>&1 || { grep -E 'error:' "$OUT/build-ui.log" | sort -u; tail -20 "$OUT/build-ui.log"; exit 1; }
       # 標準の大きさ・いちばん小さい画面・iPad。Mac の順番待ちを減らすため、1台の Mac で順に動かす。どれかが落ちても残りを確かめる
       - name: シミュレーターでの動作確認
         run: |

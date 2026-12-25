@@ -8,6 +8,7 @@ app="$products/Debug-iphonesimulator/MOBIAID.app"
 pb=/usr/libexec/PlistBuddy
 "$pb" -c 'Set :MobiaidWebOrigin http://127.0.0.1:8788' "$app/Info.plist"
 "$pb" -c 'Print :NSAppTransportSecurity' "$app/Info.plist" >/dev/null 2>&1 || "$pb" -c 'Add :NSAppTransportSecurity dict' -c 'Add :NSAppTransportSecurity:NSAllowsLocalNetworking bool true' "$app/Info.plist"
+codesign --force --sign - "$app"   # 書き換えた分の仮の署名をやり直す（シミュレーター専用）
 rm -f "$out/result.json"
 node "$here/smoke.mjs" "$out/result.json" "$id" & server=$!
 trap 'kill "$server" 2>/dev/null || true' EXIT
@@ -24,6 +25,7 @@ code=0
 xcodebuild test-without-building -xctestrun "$(ls "$products"/MOBIAID-UI*.xctestrun | head -1)" -destination "id=$id" \
   -parallel-testing-enabled NO -resultBundlePath "$out/ui.xcresult" > "$out/ui.log" 2>&1 || code=$?
 grep -E "error:|NOTICE_LABEL|Test Case .*(passed|failed)" "$out/ui.log" | sort -u || true
+[ "$code" = 0 ] || xcrun simctl spawn "$id" log show --last 8m --style compact --predicate 'eventMessage CONTAINS "jp.mobiaid.app" AND (process == "SpringBoard" OR process == "usernotificationsd" OR process == "apsd" OR process == "CoreSimulatorBridge")' > "$out/notice.log" 2>&1 || true
 xcrun xcresulttool export attachments --path "$out/ui.xcresult" --output-path "$out/photos" || true
 rm -rf "$out/ui.xcresult"
 exit "$code"

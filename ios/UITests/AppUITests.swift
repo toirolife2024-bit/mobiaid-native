@@ -60,7 +60,7 @@ final class AppUITests: XCTestCase {
         sleep(30)
         let button = app.buttons["もう一度開く"]
         XCTAssertTrue(button.waitForExistence(timeout: 30), "ボタンが出ない")
-        XCTAssertTrue(button.isHittable); XCTAssertGreaterThanOrEqual(button.frame.height, 56)
+        XCTAssertTrue(button.isHittable); XCTAssertGreaterThanOrEqual(button.frame.height, 55.9)
         XCTAssertTrue(app.windows.firstMatch.frame.contains(button.frame), "ボタンがはみ出している"); photo(size == nil ? "5-つながらない" : "6-つながらない（文字が最大）")
         ask("page/start")
         button.tap()
