@@ -10,10 +10,11 @@ final class AppUITests: XCTestCase {
     /// 確認用のサーバーへ頼む（ページを止める・始める・通知を出す）
     private func ask(_ what: String) {
         let done = expectation(description: what)
-        URLSession.shared.dataTask(with: URL(string: "http://127.0.0.1:8789/" + what)!) { _, response, error in
+        // 起動したばかりのシミュレーターでは、通知を渡すだけで1分以上かかることがある
+        URLSession.shared.dataTask(with: URLRequest(url: URL(string: "http://127.0.0.1:8789/" + what)!, timeoutInterval: 240)) { _, response, error in
             XCTAssertNil(error, what); XCTAssertEqual((response as? HTTPURLResponse)?.statusCode, 200, what); done.fulfill()
         }.resume()
-        wait(for: [done], timeout: 90)
+        wait(for: [done], timeout: 250)
     }
 
     private func photo(_ name: String) {

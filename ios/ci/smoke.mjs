@@ -24,7 +24,7 @@ const start = () => new Promise((ok, no) => { if (web) return ok(); web = http.c
 const stop = () => new Promise(ok => { if (!web) return ok(); const w = web; web = null; w.close(ok); w.closeAllConnections(); });
 // 文面はわざと詳しい物にする。端末の中で決まった文面に置き換わるかを、テストの記録で見る
 const push = kind => new Promise((ok, no) => { const f = out + '.push.json'; fs.writeFileSync(f, JSON.stringify({ aps: { alert: { title: c.notification.title, body: '試験用の詳しい文面' }, 'mutable-content': 1, badge: 1 }, [c.notification.path_key]: '/dispatch.html?case=' + kind }));
-  execFile('xcrun', ['simctl', 'push', device, 'jp.mobiaid.app', f], e => { fs.rmSync(f, { force: true }); e ? no(e) : ok(); }); });
+  const from = Date.now(); execFile('xcrun', ['simctl', 'push', device, 'jp.mobiaid.app', f], e => { console.log(`通知を渡した ${kind} ${Math.round((Date.now() - from) / 1000)}秒`); fs.rmSync(f, { force: true }); e ? no(e) : ok(); }); });
 const jobs = { '/page/start': start, '/page/stop': stop, '/push/open': () => push('open'), '/push/closed': () => push('closed') };
 await start();
 http.createServer(async (q, r) => { try { if (!jobs[q.url]) throw Error('知らない頼みごと'); await jobs[q.url](); r.end('ok'); } catch (e) { console.error(String(e)); r.statusCode = 500; r.end(); } }).listen(8789, '127.0.0.1', () => console.log('ready'));
