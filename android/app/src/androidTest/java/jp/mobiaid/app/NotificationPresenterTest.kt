@@ -27,11 +27,13 @@ class NotificationPresenterTest {
 
     @After fun off() { manager.cancelAll(); prefs.edit().remove("native_push_enabled").commit() }
 
+    private fun notices() = manager.activeNotifications.filter { it.tag != NotificationPresenter.SUMMARY }
+
     private fun active(count: Int): List<Notification> {
         for (i in 0 until 300) {   // 端末の起動直後は、OS が混み合って通知の表示・消去に数秒かかる
-            if (manager.activeNotifications.size == count) break; Thread.sleep(50) }
-        assertEquals(count, manager.activeNotifications.size)
-        return manager.activeNotifications.map { it.notification }
+            if (notices().size == count) break; Thread.sleep(50) }
+        assertEquals(count, notices().size)
+        return notices().map { it.notification }
     }
 
     @Test fun unmarkedTextIsReplacedByTheFixedWords() {
@@ -63,6 +65,33 @@ class NotificationPresenterTest {
         active(1)
         NotificationPresenter.show(context, leak + ("tag" to "n-2"))
         active(2)
+    }
+
+    /** 束を押すとホームを開き、1件ずつの通知は消えない。束は音を鳴らさず、中身が無くなれば片づく */
+    @Test fun aBundleOpensHomeAndKeepsTheNotices() {
+        fun summary(there: Boolean): Notification? {
+            for (i in 0 until 300) { if (manager.activeNotifications.any { it.tag == NotificationPresenter.SUMMARY } == there) break; Thread.sleep(50) }
+            return manager.activeNotifications.firstOrNull { it.tag == NotificationPresenter.SUMMARY }?.notification
+        }
+        NotificationPresenter.show(context, leak + ("tag" to "b-1")); active(1)
+        assertNull("1件だけなら束を作らない", manager.activeNotifications.firstOrNull { it.tag == NotificationPresenter.SUMMARY })
+        NotificationPresenter.show(context, leak + ("tag" to "b-2")); active(2)
+        val s = summary(true)!!
+        assertEquals("モビエイド", s.extras.getString(Notification.EXTRA_TITLE))
+        assertEquals(Notification.GROUP_ALERT_CHILDREN, s.groupAlertBehavior)
+        assertEquals("押しても束を消さない", 0, s.flags and Notification.FLAG_AUTO_CANCEL)
+        val instrumentation = InstrumentationRegistry.getInstrumentation()
+        val monitor = instrumentation.addMonitor(MainActivity::class.java.name, null, false)
+        instrumentation.uiAutomation.executeShellCommand("cmd statusbar collapse").close()
+        s.contentIntent.send(context, 0, null, null, null, null, android.app.ActivityOptions.makeBasic().apply {
+            if (android.os.Build.VERSION.SDK_INT >= 34) setPendingIntentBackgroundActivityStartMode(android.app.ActivityOptions.MODE_BACKGROUND_ACTIVITY_START_ALLOWED)
+        }.toBundle())
+        val activity = instrumentation.waitForMonitorWithTimeout(monitor, 30_000)
+        assertNotNull(activity); assertEquals("/core.html", activity.intent.data?.path)
+        active(2)
+        for (n in notices()) manager.cancel(n.tag, n.id)
+        active(0); NotificationPresenter.tidy(context); assertNull(summary(false))
+        activity.finish()
     }
 
     @Test fun tappingOpensTheCaseInsideTheApp() {

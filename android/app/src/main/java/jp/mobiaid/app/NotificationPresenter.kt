@@ -23,6 +23,8 @@ object NotificationPresenter {
     const val TITLE = AppProfile.NAME
     const val BODY = "モビエイドを開いて内容を確認してください。"
     const val TEXT_VERSION = "1202"
+    const val GROUP = "mobiaid"
+    const val SUMMARY = "mobiaid-summary"
 
     fun createChannel(context: Context) {
         val channel = NotificationChannel(CHANNEL, AppProfile.NAME + "のお知らせ", NotificationManager.IMPORTANCE_HIGH).apply {
@@ -67,6 +69,8 @@ object NotificationPresenter {
             .setStyle(NotificationCompat.BigTextStyle().bigText(text.second))
             .setAutoCancel(true)
             .setContentIntent(open)
+            .setGroup(GROUP)
+            .setGroupAlertBehavior(NotificationCompat.GROUP_ALERT_CHILDREN)
             .setPriority(NotificationCompat.PRIORITY_HIGH)
             .setCategory(NotificationCompat.CATEGORY_MESSAGE)
             .setVisibility(NotificationCompat.VISIBILITY_PRIVATE)
@@ -74,6 +78,41 @@ object NotificationPresenter {
             .setNumber(data["badge"]?.toIntOrNull()?.coerceIn(0, 999) ?: 0)
             .build())
         prefs.edit().putString("shown_notices", shown).commit()
+        bundle(context, manager, locked)
         return true
+    }
+
+    private fun notices(context: Context) = context.getSystemService(NotificationManager::class.java)
+        .activeNotifications.filter { it.notification.group == GROUP && it.tag != SUMMARY }
+
+    /**
+     * 2件以上たまったときの「束」。Android に任せると、束を押したときにアプリの前の画面が出るだけで、まとめた通知も全部消える。
+     * 束を押したらホーム（未読のお知らせの入口）を開き、1件ずつの通知は残す。束そのものは音を鳴らさない。
+     */
+    @SuppressLint("MissingPermission")
+    private fun bundle(context: Context, manager: NotificationManagerCompat, locked: Notification) {
+        if (notices(context).size < 2) return
+        val home = Intent(context, MainActivity::class.java).apply {
+            action = Intent.ACTION_VIEW
+            data = Uri.parse(BuildConfig.WEB_ORIGIN + AppProfile.HOME)
+            flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP
+        }
+        manager.notify(SUMMARY, 0, NotificationCompat.Builder(context, CHANNEL)
+            .setSmallIcon(R.drawable.ic_mobiaid_notification)
+            .setColor(AppProfile.COLOR)
+            .setContentTitle(TITLE)
+            .setContentText("新しいお知らせがあります。")
+            .setContentIntent(PendingIntent.getActivity(context, 0, home, PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE))
+            .setGroup(GROUP).setGroupSummary(true)
+            .setGroupAlertBehavior(NotificationCompat.GROUP_ALERT_CHILDREN)
+            .setPriority(NotificationCompat.PRIORITY_HIGH)
+            .setVisibility(NotificationCompat.VISIBILITY_PRIVATE)
+            .setPublicVersion(locked)
+            .build())
+    }
+
+    /** 中身が無くなった束だけが残らないようにする（アプリを開いたとき） */
+    fun tidy(context: Context) {
+        if (notices(context).isEmpty()) NotificationManagerCompat.from(context).cancel(SUMMARY, 0)
     }
 }

@@ -341,6 +341,7 @@ class MainActivity : AppCompatActivity() {
     override fun onStart() {
         super.onStart()
         appLock.onStart()
+        NotificationPresenter.tidy(this)
     }
 
     override fun onStop() {
