@@ -29,9 +29,9 @@ xcrun simctl io "$id" screenshot "$out/screen.png"
 cat "$out/result.json"
 node -e 'process.exit(JSON.parse(require("fs").readFileSync(process.argv[1],"utf8")).ok?0:1)' "$out/result.json"
 xcrun simctl terminate "$id" jp.mobiaid.app
-code=0
+code=0; again=""; [ "${TIMES:-1}" = 1 ] || again="-test-iterations $TIMES"   # 1回のときは指定できない決まり
 xcodebuild test-without-building -xctestrun "$(ls "$products"/MOBIAID-UI*.xctestrun | head -1)" -destination "id=$id" \
-  -parallel-testing-enabled NO -test-iterations "${TIMES:-1}" -resultBundlePath "$out/ui.xcresult" > "$out/ui.log" 2>&1 || code=$?
+  -parallel-testing-enabled NO $again -resultBundlePath "$out/ui.xcresult" > "$out/ui.log" 2>&1 || code=$?
 grep -E "error:|^PERMISSION_ASKED|^NOTICE_SHOWN|^TAP_REACHED_APP|Test Case .*(passed|failed)" "$out/ui.log" || true
 grep -q '^PERMISSION_ASKED' "$out/ui.log" || { echo 'NG 通知の許可の質問が一度も出ていない'; code=1; }
 # 合格のときも残す：端末の側から見た「出した」「押した操作を渡した」の記録
