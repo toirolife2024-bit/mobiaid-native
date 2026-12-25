@@ -7,7 +7,7 @@ app="$products/Debug-iphonesimulator/MOBIAID.app"
 # ビルドした物だけを、このパソコンの中の確認用ページへ向ける。設定ファイル（配る物の元）は変えない
 pb=/usr/libexec/PlistBuddy
 "$pb" -c 'Set :MobiaidWebOrigin http://127.0.0.1:8788' "$app/Info.plist"
-"$pb" -c 'Add :NSAppTransportSecurity dict' -c 'Add :NSAppTransportSecurity:NSAllowsLocalNetworking bool true' "$app/Info.plist"
+"$pb" -c 'Print :NSAppTransportSecurity' "$app/Info.plist" >/dev/null 2>&1 || "$pb" -c 'Add :NSAppTransportSecurity dict' -c 'Add :NSAppTransportSecurity:NSAllowsLocalNetworking bool true' "$app/Info.plist"
 rm -f "$out/result.json"
 node "$here/smoke.mjs" "$out/result.json" "$id" & server=$!
 trap 'kill "$server" 2>/dev/null || true' EXIT

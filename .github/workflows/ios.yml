@@ -11,11 +11,7 @@ jobs:
     # Mac は公開リポジトリの標準の実行環境だけが無料。非公開の間は動かさない（課金を防ぐ）。-large・-xlarge は公開でも有料なので使わない
     if: ${{ github.event.repository.private == false }}
     runs-on: macos-26
-    timeout-minutes: 30
-    strategy:
-      fail-fast: false
-      # 標準の大きさ・いちばん小さい画面・iPad
-      matrix: { device: [iPhone-17, iPhone-SE-3rd-generation, iPad-A16] }
+    timeout-minutes: 45
     env: { OUT: "${{ github.workspace }}/out" }
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -29,7 +25,7 @@ jobs:
       - name: ビルドと単体テスト
         run: |
           mkdir -p "$OUT"
-          ID=$(xcrun simctl create check "com.apple.CoreSimulator.SimDeviceType.${{ matrix.device }}")
+          ID=$(xcrun simctl create check "com.apple.CoreSimulator.SimDeviceType.iPhone-17")
           echo "SIM_ID=$ID" >> "$GITHUB_ENV"
           LOG="$OUT/build.log"; OK=0
           xcodebuild test -project ios/MOBIAID.xcodeproj -scheme MOBIAID -destination "id=$ID" -derivedDataPath "$RUNNER_TEMP/dd" \
@@ -39,9 +35,18 @@ jobs:
           [ "$OK" = 0 ] || exit "$OK"
           xcodebuild build-for-testing -project ios/MOBIAID.xcodeproj -scheme MOBIAID-UI -destination "id=$ID" -derivedDataPath "$RUNNER_TEMP/dd" \
             CODE_SIGNING_ALLOWED=NO COMPILER_INDEX_STORE_ENABLE=NO > "$OUT/build-ui.log" 2>&1 || { grep -E 'error:' "$OUT/build-ui.log" | sort -u; tail -20 "$OUT/build-ui.log"; exit 1; }
+      # 標準の大きさ・いちばん小さい画面・iPad。Mac の順番待ちを減らすため、1台の Mac で順に動かす。どれかが落ちても残りを確かめる
       - name: シミュレーターでの動作確認
-        run: bash ios/ci/smoke.sh "$RUNNER_TEMP/dd/Build/Products" "$SIM_ID" "$OUT"
+        run: |
+          xcrun simctl delete "$SIM_ID"; bad=0
+          for device in iPhone-17 iPhone-SE-3rd-generation iPad-A16; do
+            echo "== $device"
+            id=$(xcrun simctl create "$device" "com.apple.CoreSimulator.SimDeviceType.$device")
+            bash ios/ci/smoke.sh "$RUNNER_TEMP/dd/Build/Products" "$id" "$OUT/$device" || bad=1
+            xcrun simctl delete "$id"
+          done
+          exit "$bad"
       - name: 結果（画面の写真・記録）を Windows から見られるように残す
         if: ${{ !cancelled() }}
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        with: { name: "ios-${{ matrix.device }}", path: out, retention-days: 7, if-no-files-found: ignore }
+        with: { name: ios-result, path: out, retention-days: 7, if-no-files-found: ignore }

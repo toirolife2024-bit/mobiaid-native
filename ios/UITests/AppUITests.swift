@@ -31,7 +31,7 @@ final class AppUITests: XCTestCase {
         let alert = springboard.alerts.firstMatch
         XCTAssertTrue(alert.waitForExistence(timeout: 20), "許可の質問が出ない"); photo("1-許可の質問")
         alert.buttons.element(boundBy: 1).tap()
-        XCTAssertTrue(text("通知の許可：authorized").waitForExistence(timeout: 40), "許可が画面に伝わらない")
+        XCTAssertTrue(text("通知の許可：granted").waitForExistence(timeout: 40), "許可が画面に伝わらない")
         tapNotice("push/open"); XCTAssertTrue(text("行き先：/dispatch.html?case=open").waitForExistence(timeout: 20), "開いているときの行き先"); photo("2-開いているとき")
         app.terminate()
         tapNotice("push/closed"); XCTAssertTrue(app.wait(for: .runningForeground, timeout: 30))
@@ -56,11 +56,14 @@ final class AppUITests: XCTestCase {
         if let size { app.launchArguments = ["-UIPreferredContentSizeCategoryName", size] }
         app.launch()
         XCTAssertTrue(app.staticTexts["通信できません"].waitForExistence(timeout: 60), "説明が出ない")
+        // アプリは3秒後と10秒後に自動で開き直す。その2回が終わって、画面が動かなくなってから見る
+        sleep(30)
         let button = app.buttons["もう一度開く"]
+        XCTAssertTrue(button.waitForExistence(timeout: 30), "ボタンが出ない")
         XCTAssertTrue(button.isHittable); XCTAssertGreaterThanOrEqual(button.frame.height, 56)
         XCTAssertTrue(app.windows.firstMatch.frame.contains(button.frame), "ボタンがはみ出している"); photo(size == nil ? "5-つながらない" : "6-つながらない（文字が最大）")
         ask("page/start")
-        if button.exists && button.isHittable { button.tap() }
+        button.tap()
         XCTAssertTrue(app.buttons["通知を使う"].waitForExistence(timeout: 60), "つながっても開かない")
     }
 }
