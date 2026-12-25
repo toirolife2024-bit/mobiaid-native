@@ -3,7 +3,9 @@ name: ios
 on:
   push: { branches: [main] }
   pull_request: {}
-  workflow_dispatch: {}
+  workflow_dispatch:
+    inputs:
+      device: { description: 操作のテストをする端末, type: choice, options: [all, iPhone-17, iPhone-SE-3rd-generation, iPad-A16], default: all }
 permissions: { contents: read }
 concurrency: { group: "ios-${{ github.ref }}", cancel-in-progress: true }
 jobs:
@@ -38,9 +40,11 @@ jobs:
             CODE_SIGN_IDENTITY=- CODE_SIGNING_REQUIRED=NO COMPILER_INDEX_STORE_ENABLE=NO > "$OUT/build-ui.log" 2>&1 || { grep -E 'error:' "$OUT/build-ui.log" | sort -u; tail -20 "$OUT/build-ui.log"; exit 1; }
       # 標準の大きさ・いちばん小さい画面・iPad。Mac の順番待ちを減らすため、1台の Mac で順に動かす。どれかが落ちても残りを確かめる
       - name: シミュレーターでの動作確認
+        env: { DEVICE: "${{ inputs.device || 'all' }}" }
         run: |
           xcrun simctl delete "$SIM_ID"; bad=0
           for device in iPhone-17 iPhone-SE-3rd-generation iPad-A16; do
+            [ "$DEVICE" = all ] || [ "$DEVICE" = "$device" ] || continue
             echo "== $device"
             id=$(xcrun simctl create "$device" "com.apple.CoreSimulator.SimDeviceType.$device")
             bash ios/ci/smoke.sh "$RUNNER_TEMP/dd/Build/Products" "$id" "$OUT/$device" || bad=1

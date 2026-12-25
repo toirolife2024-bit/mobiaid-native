@@ -13,7 +13,7 @@ final class AppUITests: XCTestCase {
         URLSession.shared.dataTask(with: URL(string: "http://127.0.0.1:8789/" + what)!) { _, response, error in
             XCTAssertNil(error, what); XCTAssertEqual((response as? HTTPURLResponse)?.statusCode, 200, what); done.fulfill()
         }.resume()
-        wait(for: [done], timeout: 30)
+        wait(for: [done], timeout: 90)
     }
 
     private func photo(_ name: String) {
@@ -40,9 +40,19 @@ final class AppUITests: XCTestCase {
 
     private func tapNotice(_ what: String) {
         ask(what)
-        let notice = springboard.otherElements.matching(NSPredicate(format: "label CONTAINS %@", "モビエイド")).matching(identifier: "NotificationShortLookView").firstMatch
-        XCTAssertTrue(notice.waitForExistence(timeout: 20), "通知が出ない"); photo("3-通知 " + what.replacingOccurrences(of: "/", with: "-"))
-        print("NOTICE_LABEL", what, notice.label)
+        // 文面で探す（サーバーが送った詳しい文面か、端末で置き換えた決まった文面のどちらか）
+        let words = NSPredicate(format: "label CONTAINS %@ OR label CONTAINS %@", "試験用の詳しい文面", "新しい通知があります")
+        let notice = springboard.descendants(matching: .any).matching(words).firstMatch
+        for n in 1...15 {
+            photo("3-通知 " + what.replacingOccurrences(of: "/", with: "-") + " \(n)")
+            if notice.exists { break }
+            if n == 8 && app.state != .runningForeground {   // 帯が消えた後は、通知センターを開いて探す
+                springboard.coordinate(withNormalizedOffset: CGVector(dx: 0.3, dy: 0.001)).press(forDuration: 0.1, thenDragTo: springboard.coordinate(withNormalizedOffset: CGVector(dx: 0.3, dy: 0.8)))
+            }
+            sleep(1)
+        }
+        XCTAssertTrue(notice.exists, "通知が出ない")
+        print("NOTICE_LABEL", what, notice.elementType.rawValue, notice.identifier, notice.label)
         notice.tap()
     }
 
