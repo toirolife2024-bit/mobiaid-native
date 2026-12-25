@@ -12,6 +12,7 @@
 ## ビルドと確認
 
 - 確認：`node scripts/check-public.mjs`、`node scripts/check-contract.mjs`
+- 送る前の自動確認：最初に1回 `git config core.hooksPath scripts/hooks`。公開できない内容や、匿名でないメールアドレスのコミットは送れません
 - Android：`bash build-android.sh`（JDK 17・Android SDK 37・Gradle 9.6）
 - iPhone：Mac で `cd ios && xcodegen && open MOBIAID.xcodeproj`。Mac が無いときは GitHub Actions の `ios`
 

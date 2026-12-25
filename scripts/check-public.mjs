@@ -3,7 +3,7 @@
 import fs from 'node:fs'; import path from 'node:path'; import { execFileSync } from 'node:child_process';
 const root = path.resolve(import.meta.dirname, '..'), git = (...a) => execFileSync('git', a, { cwd: root, maxBuffer: 1e9 });
 const ALLOW = [
-  /^(README|SECURITY)\.md$/, /^\.gitignore$/, /^\.gitattributes$/, /^build-android\.sh$/, /^contract\/bridge\.json$/, /^scripts\/check-(contract|public)\.mjs$/,
+  /^(README|SECURITY)\.md$/, /^\.gitignore$/, /^\.gitattributes$/, /^build-android\.sh$/, /^contract\/bridge\.json$/, /^scripts\/check-(contract|public)\.mjs$/, /^scripts\/hooks\/pre-push$/,
   /^\.github\/(workflows\/(ios|android|checks|testflight)\.yml|dependabot\.yml)$/,
   /^ios\/(project\.yml|ExportOptions\.plist|\.gitignore|ci\/smoke\.(mjs|sh))$/, /^ios\/(App|NotificationService|Tests|UITests)\/[A-Za-z0-9]+\.(swift|plist|entitlements|xcprivacy)$/,
   /^ios\/App\/Assets\.xcassets\/([A-Za-z]+\.appiconset\/)?(Contents\.json|icon-1024\.png)$/,

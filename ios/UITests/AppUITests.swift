@@ -39,6 +39,36 @@ final class AppUITests: XCTestCase {
         XCTAssertTrue(text("行き先：/dispatch.html?case=closed").waitForExistence(timeout: 60), "閉じているときの行き先"); photo("4-閉じていたとき")
     }
 
+    /// 開いているときに届いた通知は通知センターに残り、通知を止めた（ログアウトした）後に届いた通知は出ない
+    func testNoticeStaysUntilStopped() {
+        continueAfterFailure = true
+        app.launch()
+        XCTAssertTrue(app.buttons["通知を使う"].waitForExistence(timeout: 60)); app.buttons["通知を使う"].tap()
+        let alert = springboard.alerts.firstMatch
+        if alert.waitForExistence(timeout: 10) { alert.buttons.element(boundBy: 1).tap() }
+        XCTAssertTrue(text("通知の許可：granted").waitForExistence(timeout: 40), "許可が画面に伝わらない")
+
+        ask("push/stay"); XCTAssertTrue(notice("stay").waitForExistence(timeout: 15), "開いているときに帯が出ない")
+        sleep(12); XCTAssertFalse(notice("stay").exists && notice("stay").isHittable, "帯が消えない")
+        openCenter(); photo("7-通知センター（開いているときに届いた）")
+        XCTAssertTrue(notice("stay").waitForExistence(timeout: 10), "通知センターに残っていない")
+
+        app.activate(); XCTAssertTrue(app.wait(for: .runningForeground, timeout: 20)); sleep(2)
+        app.buttons["通知を止める"].tap(); XCTAssertTrue(text("通知を止めた：true").waitForExistence(timeout: 20), "止められない")
+        ask("push/stopped"); XCTAssertFalse(notice("stopped").waitForExistence(timeout: 10), "止めた後の通知が出た"); photo("8-止めた後")
+        openCenter(); photo("9-通知センター（止めた後）")
+        XCTAssertFalse(notice("stopped").exists, "止めた後の通知が残っている"); XCTAssertFalse(notice("stay").exists, "前の通知が残っている")
+    }
+
+    private func notice(_ kind: String) -> XCUIElement {
+        springboard.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS %@", "試験用の詳しい文面 " + kind)).firstMatch
+    }
+
+    private func openCenter() {
+        XCUIDevice.shared.press(.home); sleep(2)
+        springboard.coordinate(withNormalizedOffset: CGVector(dx: 0.3, dy: 0.001)).press(forDuration: 0.1, thenDragTo: springboard.coordinate(withNormalizedOffset: CGVector(dx: 0.3, dy: 0.8))); sleep(2)
+    }
+
     private func tapNotice(_ what: String) {
         ask(what)
         // 文面で探す。シミュレーターの通知は文面を置き換える部品を通らないので、送った文面のまま出る（置き換えは NotificationServiceTests で確かめる）
