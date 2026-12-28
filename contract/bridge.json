@@ -8,6 +8,7 @@
   "events": { "response": "mobiaid:native-response", "deeplink": "mobiaid:native-deeplink" },
   "request": { "required": ["action"], "optional": ["request_id"] },
   "response": { "required": ["request_id", "ok"], "optional": ["result", "code", "error"] },
+  "android_back": "MOBIAID_NATIVE_BACK",
   "unknown_action_code": "UNKNOWN_ACTION",
   "actions": [
     "badge.clear", "badge.set", "clipboard.write", "device.getInfo", "device.openSettings",

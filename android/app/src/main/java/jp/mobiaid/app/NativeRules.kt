@@ -4,6 +4,9 @@ import java.net.URI
 
 /** 画面に依存しない判定だけを集めたもの（端末なしで試験できる） */
 object NativeRules {
+    /** 端末の「戻る」を押したとき、画面へ先に聞く。画面が案内を閉じたときだけ true（部品の無い画面では false） */
+    const val BACK_SCRIPT = "(function(){try{return typeof window.MOBIAID_NATIVE_BACK==='function'&&window.MOBIAID_NATIVE_BACK()===true}catch(e){return false}})()"
+
     /** 通知・リンクから開いてよいのは、モビエイドの中のページだけ */
     fun internalPath(raw: String?): String? {
         val path = raw?.trim() ?: return null

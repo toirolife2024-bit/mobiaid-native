@@ -320,11 +320,25 @@ class MainActivity : AppCompatActivity() {
 
         onBackPressedDispatcher.addCallback(this, object : androidx.activity.OnBackPressedCallback(true) {
             override fun handleOnBackPressed() {
-                if (::webView.isInitialized && webView.canGoBack()) webView.goBack()
-                else {
-                    isEnabled = false
-                    onBackPressedDispatcher.onBackPressed()
+                if (!::webView.isInitialized) return leave()
+                // 画面が案内を出しているときは、先に案内だけを閉じてもらう（contract の android_back）。
+                // 答えが無い画面（読み込み中・止まっている）でも、少し待って必ず前の画面へ戻る
+                var settled = false
+                val settle = { handled: Boolean ->
+                    if (!settled) {
+                        settled = true
+                        if (!handled && !isFinishing && !isDestroyed) goBack()
+                    }
                 }
+                webView.evaluateJavascript(NativeRules.BACK_SCRIPT) { settle(it == "true") }
+                webView.postDelayed({ settle(false) }, 400)
+            }
+
+            private fun goBack() = if (webView.canGoBack()) webView.goBack() else leave()
+
+            private fun leave() {
+                isEnabled = false
+                onBackPressedDispatcher.onBackPressed()
             }
         })
 

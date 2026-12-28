@@ -12,7 +12,7 @@ has('ios/App/AppProfile.swift', `"${c.user_agent_mark}"`); has(K + 'AppProfile.k
 has('ios/App/AppProfile.swift', `"${c.home_path}"`); has(K + 'AppProfile.kt', `"${c.home_path}"`);
 has('ios/App/MobiaidWebViewController.swift', `name: "${c.ios_handler}"`); has(K + 'MainActivity.kt', `"${c.android_object}"`);
 for (const e of Object.values(c.events)) { has('ios/App/MobiaidWebViewController.swift', e); has(K + 'MainActivity.kt', e); }
-has('ios/App/MobiaidWebViewController.swift', c.unknown_action_code); has(K + 'MainActivity.kt', c.unknown_action_code);
+has('ios/App/MobiaidWebViewController.swift', c.unknown_action_code); has(K + 'MainActivity.kt', c.unknown_action_code); has(K + 'NativeRules.kt', 'window.' + c.android_back + '()===true');
 has('ios/NotificationService/NotificationService.swift', c.notification.body); has(K + 'NotificationPresenter.kt', c.notification.body);
 has('ios/NotificationService/NotificationService.swift', c.notification.path_key);
 for (const f of ['ios/NotificationService/NotificationService.swift', K + 'NotificationPresenter.kt']) { has(f, `"${c.notification.text_version}"`); has(f, `"${c.notification.text_version_key}"`); }
