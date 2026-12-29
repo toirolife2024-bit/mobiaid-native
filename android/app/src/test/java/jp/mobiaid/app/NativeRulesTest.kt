@@ -4,6 +4,11 @@ import org.junit.Assert.*
 import org.junit.Test
 
 class NativeRulesTest {
+    @Test fun onlyServerFailuresShowTheRetryScreen() {
+        for (s in listOf(500, 502, 503, 521, 530)) assertTrue(NativeRules.serverDown(s))
+        for (s in listOf(200, 304, 401, 403, 404, 410)) assertFalse(NativeRules.serverDown(s))
+    }
+
     private val app = "https://app.mobiaid-app.com"
 
     @Test fun onlyInternalPathsAreOpened() {

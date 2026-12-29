@@ -38,6 +38,9 @@ enum NativeRules {
         return !(document && url.scheme?.lowercased() == "https" && url.port == nil && url.user == nil)
     }
 
+    /// サーバーの障害の番号か（ページが無い・権限が無いは、画面の案内をそのまま見せる）
+    static func serverDown(_ status: Int) -> Bool { (500...599).contains(status) }
+
     static func safeFileName(_ raw: String) -> String {
         let bad = CharacterSet(charactersIn: "/\\:*?\"<>|").union(.controlCharacters)
         let joined = raw.components(separatedBy: bad).filter { !$0.isEmpty }.joined(separator: "_")

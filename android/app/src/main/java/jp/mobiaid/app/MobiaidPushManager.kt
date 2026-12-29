@@ -121,7 +121,7 @@ class MobiaidPushManager(
                     onResult(
                         Result.success(
                             mapOf(
-                                "permission" to "granted",
+                                "permission" to currentPermission(),
                                 "provider" to "fcm",
                                 "platform" to "android",
                                 "installation_id" to MobiaidInstallationId.get(context),
@@ -168,7 +168,12 @@ class MobiaidPushManager(
         manager.cancelAll()
     }
 
+    /** 端末の設定で「モビエイドのお知らせ」だけを切った人（アプリの許可は残ったまま、何も表示されない） */
+    private fun channelOff(): Boolean = (context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager)
+        .getNotificationChannel(NotificationPresenter.CHANNEL)?.importance == NotificationManager.IMPORTANCE_NONE
+
     private fun currentPermission(): String {
+        if (channelOff()) return "denied"
         if (Build.VERSION.SDK_INT < 33) {
             return if (NotificationManagerCompat.from(context).areNotificationsEnabled()) "granted" else "denied"
         }

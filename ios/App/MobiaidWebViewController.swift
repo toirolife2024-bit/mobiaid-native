@@ -10,6 +10,8 @@ final class MobiaidWebViewController: UIViewController, WKNavigationDelegate, WK
     private var networkMonitor: NWPathMonitor?
     private var sawFirstPath = false
     private var quickRetries = 0
+    /// 今から表示するページが、サーバーの障害の画面か
+    private var serverDown = false
     private var webView: WKWebView!
     private var pendingDeepLink: String?
     /// 2026-10-24：今のページの画面側がリンクを受け取れる状態か。runtime.ready で true、別のページに置き換わるたびに false
@@ -308,6 +310,7 @@ final class MobiaidWebViewController: UIViewController, WKNavigationDelegate, WK
     func webView(_ webView: WKWebView, didCommit navigation: WKNavigation!) {
         runtimeReady = false
         hideLoadError()
+        if serverDown { serverDown = false; showCover(title: "ただいま開けません", text: "モビエイドが混み合っているか、点検中の可能性があります。\n少し待ってから、もう一度開いてください。") }
     }
 
     func webView(_ webView: WKWebView, decidePolicyFor navigationAction: WKNavigationAction,
@@ -333,6 +336,11 @@ final class MobiaidWebViewController: UIViewController, WKNavigationDelegate, WK
     /// 画面に表示できないファイル・保存用のファイルは、Android と同じように端末のブラウザに渡す（blob: の書き出しは画面側が受け持つ）
     func webView(_ webView: WKWebView, decidePolicyFor navigationResponse: WKNavigationResponse,
                  decisionHandler: @escaping @MainActor @Sendable (WKNavigationResponsePolicy) -> Void) {
+        // 通信はできたのにサーバーが答えられないとき（障害・工事中）。英語のエラー画面で行き止まりにせず、置き換わった後に案内を重ねる
+        if navigationResponse.isForMainFrame {
+            serverDown = NativeRules.serverDown((navigationResponse.response as? HTTPURLResponse)?.statusCode ?? 200)
+            if serverDown { decisionHandler(.allow); return }
+        }
         let disposition = (navigationResponse.response as? HTTPURLResponse)?.value(forHTTPHeaderField: "Content-Disposition") ?? ""
         if navigationResponse.canShowMIMEType && !disposition.lowercased().hasPrefix("attachment") {
             decisionHandler(.allow)
@@ -374,12 +382,16 @@ final class MobiaidWebViewController: UIViewController, WKNavigationDelegate, WK
         let code = (error as NSError).code
         // 画面の切り替えで前の読み込みを止めただけのとき（-999・102）は、失敗ではない
         if code == NSURLErrorCancelled || code == 102 { return }
+        showCover(title: "通信できません", text: "電波やWi-Fiを確認してください。\nつながると自動で開きます。")
+    }
+
+    private func showCover(title titleText: String, text bodyText: String) {
         guard errorView == nil else { return }
         let title = UILabel()
-        title.text = "通信できません"
+        title.text = titleText
         title.font = UIFontMetrics(forTextStyle: .title2).scaledFont(for: .boldSystemFont(ofSize: 22))
         let text = UILabel()
-        text.text = "電波やWi-Fiを確認してください。\nつながると自動で開きます。"
+        text.text = bodyText
         text.font = .preferredFont(forTextStyle: .body)
         let button = UIButton(type: .system, primaryAction: UIAction(title: "もう一度開く") { [weak self] _ in self?.retryLoad() })
         button.titleLabel?.font = UIFontMetrics(forTextStyle: .headline).scaledFont(for: .boldSystemFont(ofSize: 18))

@@ -63,6 +63,9 @@ object NativeRules {
         return !(document && u.scheme.equals("https", true) && u.port == -1 && u.userInfo == null)
     }
 
+    /** サーバーの障害の番号か（ページが無い・権限が無いは、画面の案内をそのまま見せる） */
+    fun serverDown(status: Int): Boolean = status in 500..599
+
     fun externalAllowed(scheme: String?): Boolean = scheme?.lowercase() in setOf("https", "http", "tel", "mailto")
 
     /** 配信処理がブラウザ版と同じ部品で作った文だけを通す。印が無い・長すぎる・制御文字や文字の向きを変える記号があるときは null */

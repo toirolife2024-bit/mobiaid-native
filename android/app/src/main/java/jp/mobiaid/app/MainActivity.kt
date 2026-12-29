@@ -27,6 +27,8 @@ class MainActivity : AppCompatActivity() {
     private lateinit var root: FrameLayout
     private lateinit var appLock: AppLock
     private var errorView: View? = null
+    private var loadFailed = false   // 今の読み込みが失敗したか（失敗の案内を、開けたときだけ片付けるため）
+    private var serverErrorUrl: String? = null   // 障害の番号が返ったページ。番号の知らせは onPageStarted より先に届く（Android 16 のエミュレーターで確認）
     private var quickRetries = 0
     private var pendingGeolocation: (() -> Unit)? = null
     private lateinit var geolocationLauncher: androidx.activity.result.ActivityResultLauncher<Array<String>>
@@ -257,11 +259,16 @@ class MainActivity : AppCompatActivity() {
                 override fun onPageStarted(view: WebView?, url: String?, favicon: android.graphics.Bitmap?) {
                     super.onPageStarted(view, url, favicon)
                     runtimeReady = false
+                    loadFailed = serverErrorUrl != null && url?.substringBefore('#') == serverErrorUrl
+                    serverErrorUrl = null
                 }
 
                 override fun onPageFinished(view: WebView?, url: String?) {
                     super.onPageFinished(view, url)
                     // リンクは runtime.ready の合図のあとに渡す（ここでは渡さない）
+                    // 「戻る」などで別の画面が開けたのに、「通信できません」の案内が上に残らないようにする
+                    serverErrorUrl = null
+                    if (!loadFailed) hideLoadError()
                 }
 
                 override fun shouldOverrideUrlLoading(view: WebView?, request: WebResourceRequest?): Boolean {
@@ -279,8 +286,23 @@ class MainActivity : AppCompatActivity() {
                     if (request?.isForMainFrame == true) {
                         // 原因を調べるための番号だけ。URL は書かない（合言葉が入ることがある）
                         android.util.Log.w("MOBIAID", "load error ${error?.errorCode} ${error?.description}")
+                        loadFailed = true
                         showLoadError()
                     }
+                }
+
+                // 通信はできたのにサーバーが答えられないとき（障害・工事中）。英語のエラー画面で行き止まりにしない
+                override fun onReceivedHttpError(
+                    view: WebView?,
+                    request: WebResourceRequest?,
+                    errorResponse: android.webkit.WebResourceResponse?
+                ) {
+                    val status = errorResponse?.statusCode ?: return
+                    if (request?.isForMainFrame != true || !NativeRules.serverDown(status)) return
+                    android.util.Log.w("MOBIAID", "server error $status")
+                    loadFailed = true
+                    serverErrorUrl = request.url.toString().substringBefore('#')
+                    showLoadError(server = true)
                 }
 
                 override fun onRenderProcessGone(
@@ -613,9 +635,10 @@ class MainActivity : AppCompatActivity() {
         JSONObject().put("available", appLock.available()).put("enabled", appLock.enabled)
 
     /** 通信できないときの画面。つながったら自動で開き直す（入力途中の画面では出さない＝ページの読み込みに失敗したときだけ） */
-    private fun showLoadError() {
+    private fun showLoadError(server: Boolean = false) {
         if (errorView != null) return
-        val box = CoverView.build(this, "通信できません", "電波やWi-Fiを確認してください。\nつながると自動で開きます。", "もう一度開く") { retryLoad() }
+        val box = if (server) CoverView.build(this, "ただいま開けません", "モビエイドが混み合っているか、\n点検中の可能性があります。\n少し待ってから、もう一度開いてください。", "もう一度開く") { retryLoad() }
+        else CoverView.build(this, "通信できません", "電波やWi-Fiを確認してください。\nつながると自動で開きます。", "もう一度開く") { retryLoad() }
         // ロックの覆いより下、画面より上に置く
         root.addView(box, 1, FrameLayout.LayoutParams(-1, -1))
         errorView = box
@@ -627,10 +650,14 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
-    private fun retryLoad() {
+    private fun hideLoadError() {
         stopWaitingForNetwork()
         errorView?.let { root.removeView(it) }
         errorView = null
+    }
+
+    private fun retryLoad() {
+        hideLoadError()
         val current = webView.url
         if (NativeRules.sameOrigin(origin, current)) webView.reload() else webView.loadUrl("$origin/")
     }

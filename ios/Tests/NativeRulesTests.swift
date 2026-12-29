@@ -2,6 +2,11 @@ import XCTest
 @testable import MOBIAID
 
 final class NativeRulesTests: XCTestCase {
+    func testOnlyServerFailuresShowTheRetryScreen() {
+        for s in [500, 502, 503, 521, 530] { XCTAssertTrue(NativeRules.serverDown(s)) }
+        for s in [200, 304, 401, 403, 404, 410] { XCTAssertFalse(NativeRules.serverDown(s)) }
+    }
+
     private let app = URL(string: "https://app.mobiaid-app.com")!
 
     func testOnlyInternalPathsAreOpened() {

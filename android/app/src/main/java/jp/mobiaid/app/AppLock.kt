@@ -39,7 +39,7 @@ class AppLock(private val activity: FragmentActivity, private val root: FrameLay
     fun available(): Boolean = BiometricManager.from(activity).canAuthenticate(ALLOWED) == BiometricManager.BIOMETRIC_SUCCESS
 
     /** 起動した直後：ロックが有効なら、画面の中身より先に覆いを出す */
-    fun onCreate() { if (enabled) showCover() }
+    fun onCreate() { hideInRecents(); if (enabled) showCover() }
 
     fun onStart() {
         if (!locked && leftAt != null && shouldRelock(enabled, leftAt, SystemClock.elapsedRealtime())) showCover()
@@ -58,7 +58,8 @@ class AppLock(private val activity: FragmentActivity, private val root: FrameLay
         if (!available()) { done(false, "BIOMETRIC_UNAVAILABLE"); return }
         prompt(if (value) "ロックを有効にします" else "ロックを解除します") { ok ->
             if (ok) { prefs.edit().putBoolean(PREF_KEY, value).commit()   // 直後にアプリを終了しても残るように、書き終わるまで待つ
-                leftAt = null }
+                leftAt = null
+                hideInRecents() }
             done(ok, if (ok) null else "BIOMETRIC_CANCELED")
         }
     }
@@ -67,7 +68,13 @@ class AppLock(private val activity: FragmentActivity, private val root: FrameLay
     fun clear() {
         prefs.edit().putBoolean(PREF_KEY, false).commit()   // 直後にアプリを終了しても、次の人が開けなくならないように
         leftAt = null
+        hideInRecents()
         if (locked) hideCover()
+    }
+
+    /** ロックを使う人は、アプリの切り替え画面にも案件や利用者の情報を写さない（Android 13 以降。画面の写真を撮る操作は止めない） */
+    private fun hideInRecents() {
+        if (android.os.Build.VERSION.SDK_INT >= 33) activity.setRecentsScreenshotEnabled(!enabled)
     }
 
     private fun authenticate() {
