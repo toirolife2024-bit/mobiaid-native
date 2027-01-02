@@ -32,16 +32,19 @@ class AppSmokeTest {
         val s = ServerSocket(8788, 20, InetAddress.getByName("127.0.0.1")); server = s
         Thread {
             while (!s.isClosed) runCatching {
-                s.accept().use { c ->
+                val c = s.accept()
+                Thread { runCatching { c.use {
                     c.soTimeout = 3000
                     val lines = generateSequence { c.getInputStream().readLine() }.takeWhile { it.isNotEmpty() }.toList()
                     lines.firstOrNull { it.startsWith("User-Agent:", true) }?.let { agent = it }
-                    val body = "<!doctype html><meta charset=utf-8><title>ready</title><h1>確認</h1>".toByteArray()
+                    // 画像だけ遅い：前の画面が読み終わる前に次の画面へ移る、よくある場面を作る
+                    if (lines.first().contains("/slow.png")) Thread.sleep(20_000)
+                    val body = "<!doctype html><meta charset=utf-8><title>ready</title><h1>確認</h1><img src=/slow.png>".toByteArray()
                     c.getOutputStream().apply {
                         write("HTTP/1.1 $status X\r\nContent-Type: text/html; charset=utf-8\r\nContent-Length: ${body.size}\r\nConnection: close\r\n\r\n".toByteArray())
                         write(body); flush()
                     }
-                }
+                } } }.apply { isDaemon = true }.start()
             }
         }.apply { isDaemon = true }.start()
     }
