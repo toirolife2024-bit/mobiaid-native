@@ -21,3 +21,37 @@ jobs:
         with: { gradle-version: '9.6.0' }
       - working-directory: android
         run: gradle --console=plain testDebugUnitTest assembleDebug
+  # 対応する Android の版ごとに、エミュレーターで動かす（標準の Linux・無料）。実機の合格とは数えない
+  versions:
+    if: ${{ github.event.repository.private == false }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix: { api: ['26', '30', '33', '36'] }
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: { persist-credentials: false }
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with: { distribution: temurin, java-version: '17' }
+      - uses: gradle/actions/setup-gradle@e8fca55a592a1b6a1217db26eec54c8faaf5aceb # v6.5.0
+        with: { gradle-version: '9.6.0' }
+      - name: エミュレーターの用意
+        env: { API: "${{ matrix.api }}" }
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm.rules > /dev/null
+          sudo udevadm control --reload-rules; sudo udevadm trigger --name-match=kvm
+          T="$ANDROID_HOME/cmdline-tools/latest/bin"; I="system-images;android-$API;google_apis;x86_64"
+          yes 2>/dev/null | "$T/sdkmanager" --licenses > /dev/null || true
+          "$T/sdkmanager" "platform-tools" "emulator" "$I" > /dev/null
+          echo no | "$T/avdmanager" create avd -n check -k "$I" -d pixel_5 --force > /dev/null
+          nohup "$ANDROID_HOME/emulator/emulator" -avd check -no-window -no-audio -no-boot-anim -no-snapshot -gpu swiftshader_indirect -memory 3072 > "$RUNNER_TEMP/emu.log" 2>&1 &
+          timeout 600 "$ANDROID_HOME/platform-tools/adb" wait-for-device shell 'while [ "$(getprop sys.boot_completed)" != 1 ]; do sleep 2; done'
+          "$ANDROID_HOME/platform-tools/adb" shell 'getprop ro.build.version.release; settings put global window_animation_scale 0; settings put global transition_animation_scale 0; input keyevent 82'
+      # つなぐ先は端末の中の確認用ページだけ（本番・検証環境へはつながない）
+      - working-directory: android
+        run: |
+          code=0; gradle --console=plain -PmobiaidWebOrigin=http://localhost:8788 connectedDebugAndroidTest || code=$?
+          "$ANDROID_HOME/platform-tools/adb" logcat -d -s MobiaidSmoke MobiaidTap MOBIAID AndroidRuntime:E | tail -60
+          node -e 'const fs=require("fs"),p="app/build/outputs/androidTest-results/connected";for(const f of fs.readdirSync(p,{recursive:true}))if(String(f).endsWith(".xml")){const x=fs.readFileSync(p+"/"+f,"utf8");console.log((x.match(/<testsuite [^>]*>/g)||[]).join("\n"))}' || true
+          exit "$code"

@@ -20,7 +20,7 @@ class NotificationPresenterTest {
     private val leak = mapOf("title" to "山田太郎様", "body" to "横浜市中区1-2-3 透析", "patient" to "山田太郎", "target_path" to "/dispatch.html?listing=5", "tag" to "n-1", "badge" to "4")
 
     @Before fun on() {
-        InstrumentationRegistry.getInstrumentation().uiAutomation.grantRuntimePermission(context.packageName, android.Manifest.permission.POST_NOTIFICATIONS)
+        if (android.os.Build.VERSION.SDK_INT >= 33) InstrumentationRegistry.getInstrumentation().uiAutomation.grantRuntimePermission(context.packageName, android.Manifest.permission.POST_NOTIFICATIONS)
         manager.cancelAll()
         prefs.edit().putBoolean("native_push_enabled", true).commit()
     }
