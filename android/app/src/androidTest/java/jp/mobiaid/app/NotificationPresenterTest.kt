@@ -104,7 +104,8 @@ class NotificationPresenterTest {
             val monitor = instrumentation.addMonitor(MainActivity::class.java.name, null, false)
             val options = android.app.ActivityOptions.makeBasic()
             if (android.os.Build.VERSION.SDK_INT >= 34) options.setPendingIntentBackgroundActivityStartMode(android.app.ActivityOptions.MODE_BACKGROUND_ACTIVITY_START_ALLOWED)
-            instrumentation.uiAutomation.executeShellCommand("input keyevent 3").close()
+            // 終わるまで待つ：遅い端末では、次の通知を押した後にホームへ戻ってしまう
+            android.os.ParcelFileDescriptor.AutoCloseInputStream(instrumentation.uiAutomation.executeShellCommand("input keyevent 3")).use { it.readBytes() }
             Thread.sleep(500)
             intent.send(context, 0, null, null, null, null, options.toBundle())
             // 起動直後の遅さで落とさず、最後に正しい画面が開くかを見る。かかった時間は記録に残す

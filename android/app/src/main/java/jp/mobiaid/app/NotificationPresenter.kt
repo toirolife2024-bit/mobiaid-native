@@ -78,7 +78,7 @@ object NotificationPresenter {
             .setNumber(data["badge"]?.toIntOrNull()?.coerceIn(0, 999) ?: 0)
             .build())
         prefs.edit().putString("shown_notices", shown).commit()
-        bundle(context, manager, locked)
+        bundle(context, manager, locked, tag)
         return true
     }
 
@@ -90,8 +90,9 @@ object NotificationPresenter {
      * 束を押したらホーム（未読のお知らせの入口）を開き、1件ずつの通知は残す。束そのものは音を鳴らさない。
      */
     @SuppressLint("MissingPermission")
-    private fun bundle(context: Context, manager: NotificationManagerCompat, locked: Notification) {
-        if (notices(context).size < 2) return
+    private fun bundle(context: Context, manager: NotificationManagerCompat, locked: Notification, latest: String) {
+        // いま出した1件は、OS の一覧に載るまで間がある。数に頼らず、ほかに1件でも残っているかで決める
+        if (notices(context).none { it.tag != latest }) return
         val home = Intent(context, MainActivity::class.java).apply {
             action = Intent.ACTION_VIEW
             data = Uri.parse(BuildConfig.WEB_ORIGIN + AppProfile.HOME)
