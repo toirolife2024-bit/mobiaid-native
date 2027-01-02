@@ -41,12 +41,18 @@ jobs:
         run: |
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm.rules > /dev/null
           sudo udevadm control --reload-rules; sudo udevadm trigger --name-match=kvm
+          export ANDROID_AVD_HOME="$HOME/.android/avd"; mkdir -p "$ANDROID_AVD_HOME"   # 作る道具と動かす道具で、置き場所の既定が違う
           T="$ANDROID_HOME/cmdline-tools/latest/bin"; I="system-images;android-$API;google_apis;x86_64"
           yes 2>/dev/null | "$T/sdkmanager" --licenses > /dev/null || true
           "$T/sdkmanager" "platform-tools" "emulator" "$I" > /dev/null
           echo no | "$T/avdmanager" create avd -n check -k "$I" -d pixel_5 --force > /dev/null
           nohup "$ANDROID_HOME/emulator/emulator" -avd check -no-window -no-audio -no-boot-anim -no-snapshot -gpu swiftshader_indirect -memory 3072 > "$RUNNER_TEMP/emu.log" 2>&1 &
-          timeout 600 "$ANDROID_HOME/platform-tools/adb" wait-for-device shell 'while [ "$(getprop sys.boot_completed)" != 1 ]; do sleep 2; done'
+          emu=$!; A="$ANDROID_HOME/platform-tools/adb"
+          for n in $(seq 1 150); do
+            [ "$("$A" shell getprop sys.boot_completed 2>/dev/null | tr -d '\r')" = 1 ] && break
+            if ! kill -0 "$emu" 2>/dev/null || [ "$n" = 150 ]; then tail -30 "$RUNNER_TEMP/emu.log"; df -h / | tail -1; exit 1; fi
+            sleep 4
+          done
           "$ANDROID_HOME/platform-tools/adb" shell 'getprop ro.build.version.release; settings put global window_animation_scale 0; settings put global transition_animation_scale 0; input keyevent 82'
       # つなぐ先は端末の中の確認用ページだけ（本番・検証環境へはつながない）
       - working-directory: android
