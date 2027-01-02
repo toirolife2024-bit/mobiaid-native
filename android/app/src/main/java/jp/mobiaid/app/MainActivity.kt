@@ -267,7 +267,7 @@ class MainActivity : AppCompatActivity() {
                     super.onPageFinished(view, url)
                     // リンクは runtime.ready の合図のあとに渡す（ここでは渡さない）
                     // 「戻る」などで別の画面が開けたのに、「通信できません」の案内が上に残らないようにする
-                    serverErrorUrl = null
+                    // serverErrorUrl はここで消さない：この知らせは前のページの分のことがあり、消すと次の onPageStarted が障害と分からず、案内が消える
                     if (!loadFailed) hideLoadError()
                 }
 
@@ -657,6 +657,7 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun retryLoad() {
+        serverErrorUrl = null
         hideLoadError()
         val current = webView.url
         if (NativeRules.sameOrigin(origin, current)) webView.reload() else webView.loadUrl("$origin/")
