@@ -24,6 +24,8 @@ class AppSmokeTest {
     private var server: ServerSocket? = null
     @Volatile private var status = 200
     @Volatile private var agent = ""
+    @Volatile private var gap = 0L
+    private val gate = Object()
 
     @Before fun only() = assumeTrue("手元のページ用のビルドだけ", BuildConfig.WEB_ORIGIN == "http://localhost:8788")
     @After fun close() { activity?.let { a -> instrumentation.runOnMainSync { a.finish() } }; stop() }
@@ -37,11 +39,12 @@ class AppSmokeTest {
                     c.soTimeout = 3000
                     val lines = generateSequence { c.getInputStream().readLine() }.takeWhile { it.isNotEmpty() }.toList()
                     lines.firstOrNull { it.startsWith("User-Agent:", true) }?.let { agent = it }
-                    // 画像だけ遅い：前の画面が読み終わる前に次の画面へ移る、よくある場面を作る
-                    if (lines.first().contains("/slow.png")) Thread.sleep(20_000)
+                    // 画像だけ、次に障害の番号を返す瞬間まで待たせる：前の画面の「読み終わった」が、次の画面の「障害」の直後に届く場面を作る
+                    if (lines.first().contains("/slow.png")) synchronized(gate) { gate.wait(20_000) }
                     val body = "<!doctype html><meta charset=utf-8><title>ready</title><h1>確認</h1><img src=/slow.png>".toByteArray()
                     c.getOutputStream().apply {
                         write("HTTP/1.1 $status X\r\nContent-Type: text/html; charset=utf-8\r\nContent-Length: ${body.size}\r\nConnection: close\r\n\r\n".toByteArray())
+                        if (status == 503 && !lines.first().contains("/slow.png")) { flush(); Thread.sleep(gap); synchronized(gate) { gate.notifyAll() } }
                         write(body); flush()
                     }
                 } } }.apply { isDaemon = true }.start()
@@ -84,11 +87,15 @@ class AppSmokeTest {
         until("つながったら開く") { title() == "ready" && find("通信できません") == null }
         assertTrue(agent, agent.contains(AppProfile.USER_AGENT_MARK))
 
-        status = 503
-        instrumentation.runOnMainSync { views(activity!!.window.decorView).filterIsInstance<WebView>().first().reload() }
-        until("サーバーの障害の案内") { find("ただいま開けません") != null }
-        status = 200
-        until("障害が終わったら開く") { find("もう一度開く")?.let { b -> instrumentation.runOnMainSync { b.performClick() } }; title() == "ready" && find("ただいま開けません") == null }
+        for (n in 0 until 24) {   // 届く順番が変わるすき間は数ミリ秒。間を少しずつ変えてくり返す
+            gap = n % 8 * 3L; status = 503
+            instrumentation.runOnMainSync { views(activity!!.window.decorView).filterIsInstance<WebView>().first().reload() }
+            until("サーバーの障害の案内（$n 回目）") { find("ただいま開けません") != null }
+            Thread.sleep(700)
+            assertNotNull("障害の案内が消えた（$n 回目）", find("ただいま開けません"))
+            status = 200
+            until("障害が終わったら開く（$n 回目）") { find("もう一度開く")?.let { b -> instrumentation.runOnMainSync { b.performClick() } }; title() == "ready" && find("ただいま開けません") == null }
+        }
         android.util.Log.i("MobiaidSmoke", "ok")
     }
 }
