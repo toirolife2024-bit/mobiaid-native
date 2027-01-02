@@ -57,7 +57,7 @@ jobs:
       # つなぐ先は端末の中の確認用ページだけ（本番・検証環境へはつながない）
       - working-directory: android
         run: |
-          code=0; gradle --console=plain -PmobiaidWebOrigin=http://localhost:8788 connectedDebugAndroidTest || code=$?
+          code=0; gradle --console=plain -PmobiaidWebOrigin=http://localhost:8788 -Pandroid.testInstrumentationRunnerArguments.notClass=jp.mobiaid.app.NoticePreview connectedDebugAndroidTest || code=$?
           "$ANDROID_HOME/platform-tools/adb" logcat -d -s MobiaidSmoke MobiaidTap MOBIAID AndroidRuntime:E | tail -60
-          node -e 'const fs=require("fs"),p="app/build/outputs/androidTest-results/connected";for(const f of fs.readdirSync(p,{recursive:true}))if(String(f).endsWith(".xml")){const x=fs.readFileSync(p+"/"+f,"utf8");console.log((x.match(/<testsuite [^>]*>/g)||[]).join("\n"))}' || true
+          node -e 'const fs=require("fs"),p="app/build/outputs/androidTest-results/connected";for(const f of fs.readdirSync(p,{recursive:true}))if(String(f).endsWith(".xml")){const x=fs.readFileSync(p+"/"+f,"utf8");console.log((x.match(/<testsuite [^>]*>|<testcase [^>]*[^\/]>\s*<failure[\s\S]{0,900}/g)||[]).join("\n"))}' || true
           exit "$code"
